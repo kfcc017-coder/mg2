@@ -1,0 +1,973 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MG 새마을금고 대출 상환 시뮬레이터</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        mgblue: {
+                            50: '#edf7ff',
+                            100: '#d6edff',
+                            200: '#b5e0ff',
+                            500: '#0070d2',
+                            600: '#005bac', // Main MG Blue
+                            700: '#004688',
+                            800: '#003366',
+                            900: '#002244',
+                        },
+                        mgcyan: '#00a5ec',
+                        mgyellow: '#ffc72c'
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'Noto Sans KR', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&display=swap');
+        body { font-family: 'Noto Sans KR', sans-serif; }
+        
+        /* Custom Scrollbar for tables */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+        @media print {
+            .no-print { display: none !important; }
+            .print-only { display: block !important; }
+            body { background: white !important; color: black !important; }
+            .print-card { border: 1px solid #ccc !important; box-shadow: none !important; }
+        }
+    </style>
+</head>
+<body class="bg-slate-100 min-h-screen text-slate-800 flex flex-col">
+
+    <!-- Header -->
+    <header class="bg-mgblue-600 text-white shadow-md sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="bg-white text-mgblue-600 p-2 rounded-lg font-black text-xl flex items-center justify-center w-10 h-10 shadow-inner">
+                    MG
+                </div>
+                <div>
+                    <h1 class="font-bold text-lg leading-tight sm:text-xl">새마을금고 대출 상환 시뮬레이터</h1>
+                    <p class="text-xs text-mgblue-100 hidden sm:block">맞춤형 대출 설계 및 스마트 상환 비교 서비스</p>
+                </div>
+            </div>
+            <div class="flex items-center space-x-2">
+                <button onclick="toggleMode()" id="modeToggleBtn" class="bg-mgblue-700 hover:bg-mgblue-800 text-xs sm:text-sm px-3 py-1.5 rounded-full transition flex items-center space-x-1.5 border border-mgblue-500">
+                    <i class="fa-solid fa-desktop"></i>
+                    <span id="modeText">창구 직원용</span>
+                </button>
+                <button onclick="window.print()" class="no-print bg-white text-mgblue-700 hover:bg-slate-100 text-xs sm:text-sm px-3 py-1.5 rounded-full font-medium transition flex items-center space-x-1 shadow-sm">
+                    <i class="fa-solid fa-print"></i>
+                    <span class="hidden sm:inline">상담표 인쇄</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Container -->
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+        <!-- Top Section: Calculator Input & Key Metrics -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            
+            <!-- Left Panel: Inputs -->
+            <div class="lg:col-span-5 bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6 space-y-5">
+                <div class="border-b border-slate-100 pb-3 flex items-center justify-between">
+                    <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+                        <i class="fa-solid fa-sliders text-mgblue-600"></i> 대출 조건 입력
+                    </h2>
+                    <button onclick="resetInputs()" class="text-xs text-slate-400 hover:text-mgblue-600 transition flex items-center gap-1">
+                        <i class="fa-solid fa-rotate-right"></i> 초기화
+                    </button>
+                </div>
+
+                <!-- Input Form Controls -->
+                <div class="space-y-4">
+                    <!-- 대출 금액 -->
+                    <div>
+                        <div class="flex justify-between items-center mb-1">
+                            <label class="text-sm font-semibold text-slate-700">대출 금액</label>
+                            <span id="amountFormatted" class="text-xs font-bold text-mgblue-600">10,000 만원 (1억원)</span>
+                        </div>
+                        <div class="relative rounded-md shadow-sm">
+                            <input type="number" id="loanAmount" value="100000000" step="1000000" min="1000000"
+                                   class="block w-full rounded-lg border-slate-300 pl-4 pr-12 py-2.5 text-slate-900 border focus:ring-2 focus:ring-mgblue-500 focus:border-mgblue-500 font-semibold text-base"
+                                   oninput="calculateAll()">
+                            <div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none text-slate-400 font-medium">원</div>
+                        </div>
+                        <!-- Quick Amount Addition Buttons -->
+                        <div class="flex flex-wrap gap-1.5 mt-2">
+                            <button onclick="addAmount(10000000)" class="text-xs bg-slate-100 hover:bg-mgblue-50 hover:text-mgblue-600 text-slate-600 px-2.5 py-1 rounded-md transition border border-slate-200">+1천만</button>
+                            <button onclick="addAmount(50000000)" class="text-xs bg-slate-100 hover:bg-mgblue-50 hover:text-mgblue-600 text-slate-600 px-2.5 py-1 rounded-md transition border border-slate-200">+5천만</button>
+                            <button onclick="addAmount(100000000)" class="text-xs bg-slate-100 hover:bg-mgblue-50 hover:text-mgblue-600 text-slate-600 px-2.5 py-1 rounded-md transition border border-slate-200">+1억</button>
+                            <button onclick="setAmount(30000000)" class="text-xs bg-slate-100 hover:bg-mgblue-50 hover:text-mgblue-600 text-slate-600 px-2.5 py-1 rounded-md transition border border-slate-200">3천만</button>
+                            <button onclick="setAmount(50000000)" class="text-xs bg-slate-100 hover:bg-mgblue-50 hover:text-mgblue-600 text-slate-600 px-2.5 py-1 rounded-md transition border border-slate-200">5천만</button>
+                        </div>
+                    </div>
+
+                    <!-- 대출 금리 -->
+                    <div>
+                        <div class="flex justify-between items-center mb-1">
+                            <label class="text-sm font-semibold text-slate-700">대출 금리 (연)</label>
+                            <span id="rateFormatted" class="text-xs font-bold text-mgblue-600">연 4.50%</span>
+                        </div>
+                        <div class="relative rounded-md shadow-sm">
+                            <input type="number" id="interestRate" value="4.5" step="0.1" min="0.1" max="20"
+                                   class="block w-full rounded-lg border-slate-300 pl-4 pr-12 py-2.5 text-slate-900 border focus:ring-2 focus:ring-mgblue-500 focus:border-mgblue-500 font-semibold text-base"
+                                   oninput="calculateAll()">
+                            <div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none text-slate-400 font-medium">%</div>
+                        </div>
+                        <!-- Quick Rate Buttons -->
+                        <div class="flex gap-1.5 mt-2">
+                            <button onclick="adjustRate(-0.5)" class="text-xs bg-slate-100 hover:bg-mgblue-50 text-slate-600 px-2.5 py-1 rounded-md border border-slate-200">-0.5%</button>
+                            <button onclick="adjustRate(-0.1)" class="text-xs bg-slate-100 hover:bg-mgblue-50 text-slate-600 px-2.5 py-1 rounded-md border border-slate-200">-0.1%</button>
+                            <button onclick="adjustRate(0.1)" class="text-xs bg-slate-100 hover:bg-mgblue-50 text-slate-600 px-2.5 py-1 rounded-md border border-slate-200">+0.1%</button>
+                            <button onclick="adjustRate(0.5)" class="text-xs bg-slate-100 hover:bg-mgblue-50 text-slate-600 px-2.5 py-1 rounded-md border border-slate-200">+0.5%</button>
+                        </div>
+                    </div>
+
+                    <!-- 대출 기간 및 거치 기간 -->
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-sm font-semibold text-slate-700 mb-1">대출 기간</label>
+                            <select id="loanTerm" onchange="calculateAll()"
+                                    class="block w-full rounded-lg border-slate-300 py-2.5 px-3 text-slate-900 border focus:ring-2 focus:ring-mgblue-500 focus:border-mgblue-500 font-medium">
+                                <option value="12">1년 (12개월)</option>
+                                <option value="24">2년 (24개월)</option>
+                                <option value="36" selected>3년 (36개월)</option>
+                                <option value="60">5년 (60개월)</option>
+                                <option value="120">10년 (120개월)</option>
+                                <option value="240">20년 (240개월)</option>
+                                <option value="360">30년 (360개월)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-semibold text-slate-700 mb-1">거치 기간 (이자만)</label>
+                            <select id="gracePeriod" onchange="calculateAll()"
+                                    class="block w-full rounded-lg border-slate-300 py-2.5 px-3 text-slate-900 border focus:ring-2 focus:ring-mgblue-500 focus:border-mgblue-500 font-medium">
+                                <option value="0" selected>없음 (바로 원금상환)</option>
+                                <option value="6">6개월</option>
+                                <option value="12">1년 (12개월)</option>
+                                <option value="24">2년 (24개월)</option>
+                                <option value="36">3년 (36개월)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- 고객 메모 (창구용) -->
+                    <div id="staffMemoBox" class="pt-2 border-t border-slate-100">
+                        <label class="block text-xs font-semibold text-slate-500 mb-1">창구 상담 메모 (선택사항)</label>
+                        <input type="text" id="clientMemo" placeholder="예: 홍길동 고객님 / MG주택담보대출 우대금리 0.2%p 적용" 
+                               class="w-full text-xs rounded-md border-slate-200 border p-2 text-slate-700 focus:ring-mgblue-500 focus:border-mgblue-500">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Panel: 3 Repayment Methods Comparison Cards -->
+            <div class="lg:col-span-7 flex flex-col justify-between space-y-4">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+                        <i class="fa-solid fa-chart-pie text-mgblue-600"></i> 상환 방식별 요약 비교
+                    </h2>
+                    <span class="text-xs text-slate-500 bg-slate-200/60 px-2.5 py-1 rounded-full font-medium">거치기간 포함 시뮬레이션</span>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-3 flex-grow">
+                    
+                    <!-- Card 1: 원리금균등 -->
+                    <div id="card-equal-pi" onclick="selectDetailMethod('equal-pi')" 
+                         class="bg-white rounded-xl border-2 border-mgblue-500 p-4 shadow-sm hover:shadow-md transition cursor-pointer relative flex flex-col justify-between group">
+                        <div class="absolute -top-3 left-4 bg-mgblue-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow-sm">
+                            가장 많이 선택
+                        </div>
+                        <div>
+                            <div class="flex justify-between items-start mb-2 pt-1">
+                                <h3 class="font-bold text-slate-900 text-base">원리금균등</h3>
+                                <i class="fa-solid fa-circle-check text-mgblue-600 text-lg opacity-100 group-hover:scale-110 transition"></i>
+                            </div>
+                            <p class="text-xs text-slate-500 mb-3">매월 동일한 금액(원금+이자)을 납부하는 방식</p>
+                            
+                            <div class="space-y-2 text-xs">
+                                <div class="flex justify-between py-1 border-b border-slate-100">
+                                    <span class="text-slate-500">첫달 상환액</span>
+                                    <span id="eq-pi-first-month" class="font-bold text-slate-800">- 원</span>
+                                </div>
+                                <div class="flex justify-between py-1 border-b border-slate-100">
+                                    <span class="text-slate-500">월 평동 납부</span>
+                                    <span id="eq-pi-avg-month" class="font-semibold text-slate-800">- 원</span>
+                                </div>
+                                <div class="flex justify-between py-1 border-b border-slate-100">
+                                    <span class="text-slate-500">총 이자액</span>
+                                    <span id="eq-pi-total-interest" class="font-bold text-amber-600">- 원</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="mt-4 pt-2 border-t border-slate-100">
+                            <span class="text-[11px] text-slate-400 block mb-0.5">총 상환금액</span>
+                            <span id="eq-pi-total-pay" class="text-sm font-black text-mgblue-700 block">- 원</span>
+                        </div>
+                    </div>
+
+                    <!-- Card 2: 원금균등 -->
+                    <div id="card-equal-p" onclick="selectDetailMethod('equal-p')" 
+                         class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm hover:shadow-md transition cursor-pointer relative flex flex-col justify-between group hover:border-mgblue-300">
+                        <div id="badge-best-interest" class="hidden absolute -top-3 left-4 bg-emerald-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow-sm">
+                            총 이자 최저!
+                        </div>
+                        <div>
+                            <div class="flex justify-between items-start mb-2 pt-1">
+                                <h3 class="font-bold text-slate-900 text-base">원금균등</h3>
+                                <i class="fa-regular fa-circle text-slate-300 text-lg group-hover:text-mgblue-400 transition"></i>
+                            </div>
+                            <p class="text-xs text-slate-500 mb-3">매월 동일한 원금과 줄어드는 이자를 납부</p>
+                            
+                            <div class="space-y-2 text-xs">
+                                <div class="flex justify-between py-1 border-b border-slate-100">
+                                    <span class="text-slate-500">첫달 (최대)</span>
+                                    <span id="eq-p-first-month" class="font-bold text-slate-800">- 원</span>
+                                </div>
+                                <div class="flex justify-between py-1 border-b border-slate-100">
+                                    <span class="text-slate-500">마지막달 (최소)</span>
+                                    <span id="eq-p-last-month" class="font-semibold text-slate-800">- 원</span>
+                                </div>
+                                <div class="flex justify-between py-1 border-b border-slate-100">
+                                    <span class="text-slate-500">총 이자액</span>
+                                    <span id="eq-p-total-interest" class="font-bold text-emerald-600">- 원</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="mt-4 pt-2 border-t border-slate-100">
+                            <span class="text-[11px] text-slate-400 block mb-0.5">총 상환금액</span>
+                            <span id="eq-p-total-pay" class="text-sm font-black text-slate-800 block">- 원</span>
+                        </div>
+                    </div>
+
+                    <!-- Card 3: 만기일시 -->
+                    <div id="card-bullet" onclick="selectDetailMethod('bullet')" 
+                         class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm hover:shadow-md transition cursor-pointer relative flex flex-col justify-between group hover:border-mgblue-300">
+                        <div>
+                            <div class="flex justify-between items-start mb-2 pt-1">
+                                <h3 class="font-bold text-slate-900 text-base">만기일시</h3>
+                                <i class="fa-regular fa-circle text-slate-300 text-lg group-hover:text-mgblue-400 transition"></i>
+                            </div>
+                            <p class="text-xs text-slate-500 mb-3">매월 이자만 내다가 만기에 원금 일시 상환</p>
+                            
+                            <div class="space-y-2 text-xs">
+                                <div class="flex justify-between py-1 border-b border-slate-100">
+                                    <span class="text-slate-500">매월 이자액</span>
+                                    <span id="bullet-monthly-interest" class="font-bold text-slate-800">- 원</span>
+                                </div>
+                                <div class="flex justify-between py-1 border-b border-slate-100">
+                                    <span class="text-slate-500">만기월 납부액</span>
+                                    <span id="bullet-final-month" class="font-semibold text-slate-800">- 원</span>
+                                </div>
+                                <div class="flex justify-between py-1 border-b border-slate-100">
+                                    <span class="text-slate-500">총 이자액</span>
+                                    <span id="bullet-total-interest" class="font-bold text-rose-600">- 원</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="mt-4 pt-2 border-t border-slate-100">
+                            <span class="text-[11px] text-slate-400 block mb-0.5">총 상환금액</span>
+                            <span id="bullet-total-pay" class="text-sm font-black text-slate-800 block">- 원</span>
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- Interest Difference Banner -->
+                <div class="bg-mgblue-50 border border-mgblue-200 rounded-xl p-3.5 flex items-center justify-between text-xs sm:text-sm text-mgblue-900">
+                    <div class="flex items-center space-x-2">
+                        <i class="fa-solid fa-lightbulb text-mgyellow text-base sm:text-lg"></i>
+                        <span><strong id="diffHighlightText">원금균등 방식</strong>을 선택하시면 만기일시 대비 <strong id="interestSavedAmount" class="text-mgblue-700 underline font-bold">0원</strong>의 이자를 절약할 수 있습니다!</span>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+        <!-- Middle Section: Visual Comparison Chart -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
+            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-4">
+                <div>
+                    <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                        <i class="fa-solid fa-chart-line text-mgblue-600"></i> 월별 상환금 추이 시각 비교
+                    </h3>
+                    <p class="text-xs text-slate-500">각 상환 방식별 월 납부액 변화 흐름 그래프</p>
+                </div>
+                <div class="flex items-center gap-2 bg-slate-100 p-1 rounded-lg text-xs font-medium">
+                    <button id="chartTabCombined" onclick="switchChartType('combined')" class="px-3 py-1.5 rounded-md bg-white text-mgblue-600 shadow-sm transition">3가지 방식 비교</button>
+                    <button id="chartTabBreakdown" onclick="switchChartType('breakdown')" class="px-3 py-1.5 rounded-md text-slate-600 hover:text-slate-900 transition">선택방식 원금/이자 구성</button>
+                </div>
+            </div>
+
+            <!-- Canvas Container -->
+            <div class="relative w-full h-64 sm:h-80">
+                <canvas id="repaymentChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Bottom Section: Detailed Schedule Table & Additional Tools -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6 space-y-4">
+            
+            <!-- Table Controls Header -->
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+                <div>
+                    <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                        <i class="fa-solid fa-table-list text-mgblue-600"></i> 상세 월별 상환 스케줄표
+                    </h3>
+                    <p class="text-xs text-slate-500">회차별 납부 원금, 이자 및 상환 후 대출 잔액 명세</p>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2">
+                    <!-- Method Selector inside table section -->
+                    <div class="inline-flex rounded-lg border border-slate-200 p-0.5 bg-slate-50 text-xs font-medium">
+                        <button id="tblBtnEqualPI" onclick="selectDetailMethod('equal-pi')" class="px-3 py-1.5 rounded-md bg-mgblue-600 text-white font-semibold shadow-sm transition">원리금균등</button>
+                        <button id="tblBtnEqualP" onclick="selectDetailMethod('equal-p')" class="px-3 py-1.5 rounded-md text-slate-600 hover:text-slate-900 transition">원금균등</button>
+                        <button id="tblBtnBullet" onclick="selectDetailMethod('bullet')" class="px-3 py-1.5 rounded-md text-slate-600 hover:text-slate-900 transition">만기일시</button>
+                    </div>
+
+                    <!-- Export CSV Button -->
+                    <button onclick="downloadCSV()" class="no-print bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs px-3 py-2 rounded-lg font-semibold transition flex items-center gap-1.5 border border-slate-200">
+                        <i class="fa-solid fa-file-excel text-emerald-600"></i> 엑셀(CSV) 저장
+                    </button>
+                </div>
+            </div>
+
+            <!-- Table Filter Summary Info -->
+            <div class="flex items-center justify-between text-xs bg-slate-50 p-2.5 rounded-lg text-slate-600">
+                <span>현재 선택: <strong id="selectedMethodTitle" class="text-mgblue-700">원리금균등분할상환</strong></span>
+                <span>총 상환 회차: <strong id="totalInstallmentsText">36회차</strong></span>
+            </div>
+
+            <!-- Amortization Table -->
+            <div class="overflow-x-auto max-h-96 rounded-lg border border-slate-200">
+                <table class="w-full text-xs sm:text-sm text-left text-slate-600">
+                    <thead class="text-xs text-slate-700 uppercase bg-slate-100 sticky top-0 border-b border-slate-200">
+                        <tr>
+                            <th scope="col" class="px-4 py-3 text-center">회차</th>
+                            <th scope="col" class="px-4 py-3 text-right">상환 원금</th>
+                            <th scope="col" class="px-4 py-3 text-right">대출 이자</th>
+                            <th scope="col" class="px-4 py-3 text-right font-bold text-mgblue-900">월 납부 총액</th>
+                            <th scope="col" class="px-4 py-3 text-right">대출 잔액</th>
+                        </tr>
+                    </thead>
+                    <tbody id="scheduleTableBody" class="divide-y divide-slate-100 bg-white">
+                        <!-- Dynamic Rows Injected by JS -->
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Extra Tool: Early Repayment Fee Calculator Accordion -->
+            <div class="pt-4 border-t border-slate-100">
+                <details class="group bg-slate-50 rounded-xl border border-slate-200">
+                    <summary class="flex justify-between items-center font-medium cursor-pointer p-4 text-sm text-slate-800">
+                        <span class="flex items-center gap-2 font-bold">
+                            <i class="fa-solid fa-calculator text-mgblue-600"></i> 중도상환수수료 시뮬레이터 (참고용)
+                        </span>
+                        <span class="transition group-open:rotate-180 text-slate-400">
+                            <i class="fa-solid fa-chevron-down"></i>
+                        </span>
+                    </summary>
+                    <div class="p-4 pt-0 text-xs space-y-3 text-slate-600 border-t border-slate-200/60 mt-2">
+                        <p class="text-slate-500">대출 기간 중 조기 상환할 경우 발생하는 중도상환 수수료 약산식입니다. (요율 약 1.0%~1.5% 기준)</p>
+                        
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <div>
+                                <label class="block font-semibold mb-1">중도 상환 금액</label>
+                                <input type="number" id="earlyPayAmount" value="20000000" class="w-full border rounded-md p-2 text-xs border-slate-300">
+                            </div>
+                            <div>
+                                <label class="block font-semibold mb-1">잔여 대출 기간 (개월)</label>
+                                <input type="number" id="remainingMonths" value="24" class="w-full border rounded-md p-2 text-xs border-slate-300">
+                            </div>
+                            <div>
+                                <label class="block font-semibold mb-1">적용 수수료율 (%)</label>
+                                <input type="number" id="earlyFeeRate" value="1.2" step="0.1" class="w-full border rounded-md p-2 text-xs border-slate-300">
+                            </div>
+                        </div>
+
+                        <div class="flex justify-between items-center bg-white p-3 rounded-lg border border-slate-200">
+                            <button onclick="calcEarlyFee()" class="bg-mgblue-600 text-white px-3 py-1.5 rounded-md font-bold text-xs hover:bg-mgblue-700 transition">수수료 계산</button>
+                            <div>
+                                <span class="text-slate-500 mr-2">예상 중도상환 수수료:</span>
+                                <strong id="earlyFeeResult" class="text-mgblue-700 text-sm">0 원</strong>
+                            </div>
+                        </div>
+                    </div>
+                </details>
+            </div>
+
+        </div>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-white border-t border-slate-200 mt-8 py-6 text-xs text-slate-500 no-print">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-2">
+            <p class="font-semibold text-slate-600">MG 새마을금고 금융상담 지원 시뮬레이터</p>
+            <p>본 시뮬레이션 결과는 고객의 이해를 돕기 위한 예시이며, 실제 대출 실행 시 적용 금리, 일수 계산법 및 거치 조건에 따라 차이가 발생할 수 있습니다.</p>
+            <p class="text-slate-400">© MG Community Credit Cooperatives. All Rights Reserved.</p>
+        </div>
+    </footer>
+
+    <!-- JavaScript Application Logic -->
+    <script>
+        // Global State Variable
+        let currentCalculations = {
+            'equal-pi': null,
+            'equal-p': null,
+            'bullet': null
+        };
+        let activeDetailMethod = 'equal-pi';
+        let activeChartType = 'combined'; // 'combined' or 'breakdown'
+        let myChart = null;
+
+        // Initialize on Window Load
+        window.onload = function() {
+            calculateAll();
+        };
+
+        // Standard Utility: Number Formatting (e.g. 1,000,000)
+        function formatNumber(num) {
+            return Math.round(num).toLocaleString('ko-KR');
+        }
+
+        // Standard Utility: Korean Monetary Format (e.g., 1억 2,000만원)
+        function formatKoreanMoney(amount) {
+            if (amount <= 0) return "0원";
+            const eok = Math.floor(amount / 100000000);
+            const man = Math.floor((amount % 100000000) / 10000);
+            
+            let result = '';
+            if (eok > 0) result += `${eok}억 `;
+            if (man > 0) result += `${formatNumber(man)}만 `;
+            if (result === '') result = `${formatNumber(amount)} `;
+            return result.trim() + '원';
+        }
+
+        // Quick Input Handlers
+        function addAmount(val) {
+            const el = document.getElementById('loanAmount');
+            el.value = Number(el.value) + val;
+            calculateAll();
+        }
+
+        function setAmount(val) {
+            const el = document.getElementById('loanAmount');
+            el.value = val;
+            calculateAll();
+        }
+
+        function adjustRate(val) {
+            const el = document.getElementById('interestRate');
+            let current = parseFloat(el.value) || 0;
+            current = Math.max(0.1, Math.min(20, current + val));
+            el.value = current.toFixed(2);
+            calculateAll();
+        }
+
+        function resetInputs() {
+            document.getElementById('loanAmount').value = 100000000;
+            document.getElementById('interestRate').value = 4.5;
+            document.getElementById('loanTerm').value = 36;
+            document.getElementById('gracePeriod').value = 0;
+            document.getElementById('clientMemo').value = '';
+            calculateAll();
+        }
+
+        // Core Repayment Calculation Formulas
+        function calculateAll() {
+            const P = parseFloat(document.getElementById('loanAmount').value) || 0;
+            const annualRate = parseFloat(document.getElementById('interestRate').value) || 0;
+            const N = parseInt(document.getElementById('loanTerm').value) || 12;
+            const G = parseInt(document.getElementById('gracePeriod').value) || 0;
+
+            // Input Labels Update
+            document.getElementById('amountFormatted').innerText = `${formatNumber(P / 10000)} 만원 (${formatKoreanMoney(P)})`;
+            document.getElementById('rateFormatted').innerText = `연 ${annualRate.toFixed(2)}%`;
+
+            if (P <= 0 || annualRate <= 0 || N <= 0) return;
+
+            const r = (annualRate / 100) / 12; // Monthly interest rate
+
+            // 1. Equal Principal and Interest (원리금균등)
+            currentCalculations['equal-pi'] = calcEqualPI(P, r, N, G);
+
+            // 2. Equal Principal (원금균등)
+            currentCalculations['equal-p'] = calcEqualP(P, r, N, G);
+
+            // 3. Bullet Lump Sum (만기일시)
+            currentCalculations['bullet'] = calcBullet(P, r, N, G);
+
+            // Render Results to UI Cards
+            updateCardsUI(P);
+
+            // Render Detailed Amortization Table
+            renderTable();
+
+            // Render Chart
+            renderChart();
+        }
+
+        // 1. 원리금균등 상환 계산기
+        function calcEqualPI(P, r, N, G) {
+            const schedule = [];
+            const amortizingMonths = N - G;
+            let balance = P;
+            let totalInterest = 0;
+
+            // Monthly payment after grace period
+            const monthlyPMT = (amortizingMonths > 0) ? 
+                P * (r * Math.pow(1 + r, amortizingMonths)) / (Math.pow(1 + r, amortizingMonths) - 1) : 0;
+
+            for (let m = 1; m <= N; m++) {
+                let interestPayment = balance * r;
+                let principalPayment = 0;
+
+                if (m <= G) {
+                    // Grace Period: Pay interest only
+                    principalPayment = 0;
+                } else {
+                    principalPayment = monthlyPMT - interestPayment;
+                    if (m === N) {
+                        // Adjustment for rounding at final month
+                        principalPayment = balance;
+                    }
+                }
+
+                balance = Math.max(0, balance - principalPayment);
+                totalInterest += interestPayment;
+
+                schedule.push({
+                    month: m,
+                    principal: principalPayment,
+                    interest: interestPayment,
+                    totalPay: principalPayment + interestPayment,
+                    balance: balance
+                });
+            }
+
+            return {
+                type: 'equal-pi',
+                title: '원리금균등분할상환',
+                firstMonthPay: schedule[0].totalPay,
+                avgMonthPay: (totalInterest + P) / N,
+                totalInterest: totalInterest,
+                totalPay: P + totalInterest,
+                schedule: schedule
+            };
+        }
+
+        // 2. 원금균등 상환 계산기
+        function calcEqualP(P, r, N, G) {
+            const schedule = [];
+            const amortizingMonths = N - G;
+            const fixedPrincipal = (amortizingMonths > 0) ? P / amortizingMonths : 0;
+            let balance = P;
+            let totalInterest = 0;
+
+            for (let m = 1; m <= N; m++) {
+                let interestPayment = balance * r;
+                let principalPayment = 0;
+
+                if (m <= G) {
+                    principalPayment = 0;
+                } else {
+                    principalPayment = fixedPrincipal;
+                    if (m === N) principalPayment = balance;
+                }
+
+                balance = Math.max(0, balance - principalPayment);
+                totalInterest += interestPayment;
+
+                schedule.push({
+                    month: m,
+                    principal: principalPayment,
+                    interest: interestPayment,
+                    totalPay: principalPayment + interestPayment,
+                    balance: balance
+                });
+            }
+
+            return {
+                type: 'equal-p',
+                title: '원금균등분할상환',
+                firstMonthPay: schedule[0].totalPay,
+                lastMonthPay: schedule[N - 1].totalPay,
+                totalInterest: totalInterest,
+                totalPay: P + totalInterest,
+                schedule: schedule
+            };
+        }
+
+        // 3. 만기일시 상환 계산기
+        function calcBullet(P, r, N, G) {
+            const schedule = [];
+            let balance = P;
+            let totalInterest = 0;
+
+            for (let m = 1; m <= N; m++) {
+                let interestPayment = P * r;
+                let principalPayment = (m === N) ? P : 0;
+
+                balance = Math.max(0, balance - principalPayment);
+                totalInterest += interestPayment;
+
+                schedule.push({
+                    month: m,
+                    principal: principalPayment,
+                    interest: interestPayment,
+                    totalPay: principalPayment + interestPayment,
+                    balance: balance
+                });
+            }
+
+            return {
+                type: 'bullet',
+                title: '만기일시상환',
+                monthlyInterest: P * r,
+                finalMonthPay: P + (P * r),
+                totalInterest: totalInterest,
+                totalPay: P + totalInterest,
+                schedule: schedule
+            };
+        }
+
+        // Update Summary Cards
+        function updateCardsUI(principal) {
+            const eqPI = currentCalculations['equal-pi'];
+            const eqP = currentCalculations['equal-p'];
+            const bullet = currentCalculations['bullet'];
+
+            // Card 1: Equal PI
+            document.getElementById('eq-pi-first-month').innerText = `${formatNumber(eqPI.firstMonthPay)} 원`;
+            document.getElementById('eq-pi-avg-month').innerText = `${formatNumber(eqPI.avgMonthPay)} 원`;
+            document.getElementById('eq-pi-total-interest').innerText = `${formatNumber(eqPI.totalInterest)} 원`;
+            document.getElementById('eq-pi-total-pay').innerText = `${formatNumber(eqPI.totalPay)} 원`;
+
+            // Card 2: Equal P
+            document.getElementById('eq-p-first-month').innerText = `${formatNumber(eqP.firstMonthPay)} 원`;
+            document.getElementById('eq-p-last-month').innerText = `${formatNumber(eqP.lastMonthPay)} 원`;
+            document.getElementById('eq-p-total-interest').innerText = `${formatNumber(eqP.totalInterest)} 원`;
+            document.getElementById('eq-p-total-pay').innerText = `${formatNumber(eqP.totalPay)} 원`;
+
+            // Card 3: Bullet
+            document.getElementById('bullet-monthly-interest').innerText = `${formatNumber(bullet.monthlyInterest)} 원`;
+            document.getElementById('bullet-final-month').innerText = `${formatNumber(bullet.finalMonthPay)} 원`;
+            document.getElementById('bullet-total-interest').innerText = `${formatNumber(bullet.totalInterest)} 원`;
+            document.getElementById('bullet-total-pay').innerText = `${formatNumber(bullet.totalPay)} 원`;
+
+            // Identify Best Interest Method
+            const minInterest = Math.min(eqPI.totalInterest, eqP.totalInterest, bullet.totalInterest);
+            const badge = document.getElementById('badge-best-interest');
+            if (eqP.totalInterest === minInterest) {
+                badge.classList.remove('hidden');
+            } else {
+                badge.classList.add('hidden');
+            }
+
+            // Interest Difference Savings Highlight
+            const diffInterest = bullet.totalInterest - eqP.totalInterest;
+            document.getElementById('interestSavedAmount').innerText = `${formatNumber(diffInterest)} 원`;
+        }
+
+        // Select active method for detailed table
+        function selectDetailMethod(methodType) {
+            activeDetailMethod = methodType;
+
+            // Highlight Cards Active Border
+            const cards = ['equal-pi', 'equal-p', 'bullet'];
+            cards.forEach(m => {
+                const cardEl = document.getElementById(`card-${m}`);
+                if (m === methodType) {
+                    cardEl.classList.add('border-mgblue-500', 'border-2');
+                    cardEl.classList.remove('border-slate-200');
+                } else {
+                    cardEl.classList.remove('border-mgblue-500', 'border-2');
+                    cardEl.classList.add('border-slate-200');
+                }
+            });
+
+            // Update Table Active Buttons
+            const btnPI = document.getElementById('tblBtnEqualPI');
+            const btnP = document.getElementById('tblBtnEqualP');
+            const btnBullet = document.getElementById('tblBtnBullet');
+
+            [btnPI, btnP, btnBullet].forEach(btn => {
+                btn.className = "px-3 py-1.5 rounded-md text-slate-600 hover:text-slate-900 transition";
+            });
+
+            if (methodType === 'equal-pi') {
+                btnPI.className = "px-3 py-1.5 rounded-md bg-mgblue-600 text-white font-semibold shadow-sm transition";
+            } else if (methodType === 'equal-p') {
+                btnP.className = "px-3 py-1.5 rounded-md bg-mgblue-600 text-white font-semibold shadow-sm transition";
+            } else {
+                btnBullet.className = "px-3 py-1.5 rounded-md bg-mgblue-600 text-white font-semibold shadow-sm transition";
+            }
+
+            // Re-render Table and Chart
+            renderTable();
+            if (activeChartType === 'breakdown') {
+                renderChart();
+            }
+        }
+
+        // Render Amortization Schedule Table
+        function renderTable() {
+            const data = currentCalculations[activeDetailMethod];
+            if (!data) return;
+
+            document.getElementById('selectedMethodTitle').innerText = data.title;
+            document.getElementById('totalInstallmentsText').innerText = `${data.schedule.length}회차`;
+
+            const tbody = document.getElementById('scheduleTableBody');
+            tbody.innerHTML = '';
+
+            data.schedule.forEach(row => {
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-slate-50 transition border-b border-slate-100";
+
+                tr.innerHTML = `
+                    <td class="px-4 py-2.5 text-center font-medium text-slate-500">${row.month}회</td>
+                    <td class="px-4 py-2.5 text-right font-medium text-slate-700">${formatNumber(row.principal)} 원</td>
+                    <td class="px-4 py-2.5 text-right text-rose-600 font-medium">${formatNumber(row.interest)} 원</td>
+                    <td class="px-4 py-2.5 text-right font-bold text-mgblue-900 bg-mgblue-50/40">${formatNumber(row.totalPay)} 원</td>
+                    <td class="px-4 py-2.5 text-right text-slate-500">${formatNumber(row.balance)} 원</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        // Switch Chart Tab
+        function switchChartType(type) {
+            activeChartType = type;
+            const tabCombined = document.getElementById('chartTabCombined');
+            const tabBreakdown = document.getElementById('chartTabBreakdown');
+
+            if (type === 'combined') {
+                tabCombined.className = "px-3 py-1.5 rounded-md bg-white text-mgblue-600 shadow-sm transition font-semibold";
+                tabBreakdown.className = "px-3 py-1.5 rounded-md text-slate-600 hover:text-slate-900 transition";
+            } else {
+                tabBreakdown.className = "px-3 py-1.5 rounded-md bg-white text-mgblue-600 shadow-sm transition font-semibold";
+                tabCombined.className = "px-3 py-1.5 rounded-md text-slate-600 hover:text-slate-900 transition";
+            }
+            renderChart();
+        }
+
+        // Chart Rendering Function
+        function renderChart() {
+            const ctx = document.getElementById('repaymentChart').getContext('2d');
+            
+            if (myChart) {
+                myChart.destroy();
+            }
+
+            const months = currentCalculations['equal-pi'].schedule.map(item => `${item.month}회`);
+
+            if (activeChartType === 'combined') {
+                // Combined comparison line chart
+                const dataPI = currentCalculations['equal-pi'].schedule.map(item => item.totalPay);
+                const dataP = currentCalculations['equal-p'].schedule.map(item => item.totalPay);
+                const dataBullet = currentCalculations['bullet'].schedule.map(item => item.totalPay);
+
+                myChart = new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: months,
+                        datasets: [
+                            {
+                                label: '원리금균등 (월상환액)',
+                                data: dataPI,
+                                borderColor: '#005bac', // MG Blue
+                                backgroundColor: 'rgba(0, 91, 172, 0.05)',
+                                borderWidth: 2.5,
+                                tension: 0.1,
+                                pointRadius: 1
+                            },
+                            {
+                                label: '원금균등 (월상환액)',
+                                data: dataP,
+                                borderColor: '#059669', // Emerald Green
+                                backgroundColor: 'transparent',
+                                borderWidth: 2,
+                                borderDash: [4, 4],
+                                tension: 0.1,
+                                pointRadius: 1
+                            },
+                            {
+                                label: '만기일시 (월상환액)',
+                                data: dataBullet,
+                                borderColor: '#e11d48', // Rose Red
+                                backgroundColor: 'transparent',
+                                borderWidth: 1.5,
+                                tension: 0.1,
+                                pointRadius: 1
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        interaction: {
+                            mode: 'index',
+                            intersect: false,
+                        },
+                        plugins: {
+                            legend: { position: 'top', labels: { boxWidth: 12, font: { size: 11 } } },
+                            tooltip: {
+                                callbacks: {
+                                    label: function(context) {
+                                        return `${context.dataset.label}: ${formatNumber(context.raw)} 원`;
+                                    }
+                                }
+                            }
+                        },
+                        scales: {
+                            y: {
+                                ticks: {
+                                    callback: function(value) {
+                                        return (value / 10000).toLocaleString('ko-KR') + '만';
+                                    }
+                                },
+                                grid: { color: '#f1f5f9' }
+                            },
+                            x: { grid: { display: false } }
+                        }
+                    }
+                });
+
+            } else {
+                // Stacked Bar Chart for single selected method breakdown
+                const selectedData = currentCalculations[activeDetailMethod];
+                const principalList = selectedData.schedule.map(item => item.principal);
+                const interestList = selectedData.schedule.map(item => item.interest);
+
+                myChart = new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels: months,
+                        datasets: [
+                            {
+                                label: '납부 원금',
+                                data: principalList,
+                                backgroundColor: '#005bac'
+                            },
+                            {
+                                label: '납부 이자',
+                                data: interestList,
+                                backgroundColor: '#f59e0b'
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: {
+                            x: { stacked: true, grid: { display: false } },
+                            y: { 
+                                stacked: true,
+                                ticks: {
+                                    callback: function(value) {
+                                        return (value / 10000).toLocaleString('ko-KR') + '만';
+                                    }
+                                },
+                                grid: { color: '#f1f5f9' } 
+                            }
+                        },
+                        plugins: {
+                            legend: { position: 'top', labels: { boxWidth: 12, font: { size: 11 } } },
+                            tooltip: {
+                                callbacks: {
+                                    label: function(context) {
+                                        return `${context.dataset.label}: ${formatNumber(context.raw)} 원`;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+        }
+
+        // CSV Export Feature
+        function downloadCSV() {
+            const data = currentCalculations[activeDetailMethod];
+            if (!data) return;
+
+            let csvContent = "\uFEFF"; // UTF-8 BOM
+            csvContent += `MG새마을금고 대출상환스케줄표 (${data.title})\n`;
+            csvContent += `대출금액,${document.getElementById('loanAmount').value}원\n`;
+            csvContent += `대출금리,${document.getElementById('interestRate').value}%\n`;
+            csvContent += `회차,상환원금(원),대출이자(원),월납부총액(원),대출잔액(원)\n`;
+
+            data.schedule.forEach(row => {
+                csvContent += `${row.month},${Math.round(row.principal)},${Math.round(row.interest)},${Math.round(row.totalPay)},${Math.round(row.balance)}\n`;
+            });
+
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            link.setAttribute("href", url);
+            link.setAttribute("download", `MG대출상환계획서_${data.type}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        // Mode Toggle (Staff View vs Customer View)
+        function toggleMode() {
+            const memoBox = document.getElementById('staffMemoBox');
+            const modeText = document.getElementById('modeText');
+            const modeBtn = document.getElementById('modeToggleBtn');
+
+            if (memoBox.classList.contains('hidden')) {
+                memoBox.classList.remove('hidden');
+                modeText.innerText = '창구 직원용';
+                modeBtn.classList.replace('bg-emerald-600', 'bg-mgblue-700');
+            } else {
+                memoBox.classList.add('hidden');
+                modeText.innerText = '모바일/고객용';
+                modeBtn.classList.replace('bg-mgblue-700', 'bg-emerald-600');
+            }
+        }
+
+        // Early Repayment Fee Simple Calculator
+        function calcEarlyFee() {
+            const amount = parseFloat(document.getElementById('earlyPayAmount').value) || 0;
+            const remMonths = parseInt(document.getElementById('remainingMonths').value) || 0;
+            const totalMonths = parseInt(document.getElementById('loanTerm').value) || 36;
+            const rate = parseFloat(document.getElementById('earlyFeeRate').value) || 0;
+
+            if (amount <= 0 || remMonths <= 0) {
+                document.getElementById('earlyFeeResult').innerText = "0 원";
+                return;
+            }
+
+            // Standard Formula: 중도상환금액 × 수수료율 × (잔여숙박/약정기간)
+            const fee = amount * (rate / 100) * (remMonths / totalMonths);
+            document.getElementById('earlyFeeResult').innerText = `${formatNumber(fee)} 원`;
+        }
+    </script>
+</body>
+</html>
